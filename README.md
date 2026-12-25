@@ -1,106 +1,81 @@
-# ARES Mini YKİ — ARES Komuta
+# Mini YKİ (ARES Komuta)
 
-Teknofest Savaşan İHA yarışması için geliştirilen yer kontrol istasyonu (YKİ). Python, PySide6 (Qt) ve pymavlink ile yazılmıştır. ArduPilot (ArduPlane) çalıştıran uçağa MAVLink üzerinden bağlanır, yarışma sunucusuyla haberleşir ve Jetson görev bilgisayarından canlı kilitlenme bilgisi alır.
+Teknofest Savaşan İHA yarışması için yazdığım yer kontrol istasyonu. Python, PySide6 ve pymavlink kullanıyor. ArduPlane çalıştıran uçağa MAVLink ile bağlanıyor, yarışma sunucusuyla haberleşiyor ve Jetson görev bilgisayarından canlı kilitlenme bilgisini alıyor.
 
-> **Durum:** Eğitim ve geliştirme amaçlıdır; yarışmada kullanılmadan önce ekiple birlikte gerçek donanımda test edilmelidir. Sunucu haberleşmesi, puan / ceza değerleri ve hakem kuralları 2026 şartnamesi v1.4 ve Haberleşme Dokümanı 2026 ile karşılaştırılmıştır; tahmini puan hakemin puanı değildir (bkz. [Doğrulanması gerekenler](#doğrulanması-gerekenler)).
-
----
-
-## İçindekiler
-
-1. [Özellikler](#özellikler)
-2. [Gereksinimler](#gereksinimler)
-3. [Kurulum](#kurulum)
-4. [Çalıştırma](#çalıştırma)
-5. [Mission Planner ve QGroundControl ile birlikte kullanım](#mission-planner-ve-qgroundcontrol-ile-birlikte-kullanım)
-6. [Jetson entegrasyonu](#jetson-entegrasyonu)
-7. [Yapılandırma](#yapılandırma)
-8. [Kısayollar](#kısayollar)
-9. [Proje yapısı](#proje-yapısı)
-10. [Mimari](#mimari)
-11. [Testler](#testler)
-12. [Sorun giderme](#sorun-giderme)
-13. [Doğrulanması gerekenler](#doğrulanması-gerekenler)
-
----
+Proje eğitim ve geliştirme amaçlı. Yarışmada kullanmadan önce ekiple gerçek donanımda denenmesi gerekiyor. Sunucu haberleşmesini, puan ve ceza değerlerini, hakem kurallarını 2026 şartnamesi v1.4 ve Haberleşme Dokümanı 2026 ile karşılaştırdım. Programın gösterdiği puan bir tahmin, hakemin vereceği puan değil.
 
 ## Özellikler
 
-**Uçuş ve görev**
-- Harita merkezli arayüz: uçak, rota, HSS bölgeleri, yarışma sınırı, rakipler ve QR hedefi tek haritada; harita ⇄ kamera yer değiştirme
-- HUD: hız / irtifa şeritleri, pusula, otopilotun hedefleri, stall ve aşırı yatış uyarıları
-- İrtifa çubuğu: pencerenin en solunda boydan boya, hakemin verdiği en düşük / en yüksek irtifa (`parametreler.ini` → `[ucus]`) ve 100 m kamikaze çizgisi; dışına çıkınca uyarı ve sınır ihlali tahmini
-- Rota planlama: haritaya tıklayarak nokta ekleme, kalkış ve sabit kanat iniş dizisi, `.waypoints` dosyası açma / kaydetme, uçağa yükleme / uçaktan çekme
-- Yarışma sınırı (geofence) çizme, uçağa yükleme ve uçaktan çekme
-- HSS kalkanı: otonom modlarda uçağın HSS bölgesine girmesini önleyen otomatik kaçış; HSS kaçış rotası hesaplama
-- Kamikaze dalış sırası (hizalanma → 45° dalış → çıkış) ve şartnameye uygun güvenlik kontrolleri
-- Uçuş öncesi kontrol listesi; uçağın PreArm mesajlarının Türkçe açıklaması ve çözüm önerisi
-- Tek dilli olay kaydı: uçağın sık gönderdiği ArduPilot mesajları Türkçeye çevrilir
-- Uçak sağlığı (sol alt): EKF (konum tahmini) ve titreşim, QGroundControl / Mission Planner'daki eşiklerle
-- Uçak logları: uçağın SD kartındaki `.bin` logları listelenir ve `kayitlar/ucak_loglari/` klasörüne indirilir (kayıplı telsizde eksik parçalar yeniden istenir; sadece DISARM'da)
-- Parametreler penceresi: uçağın bütün parametrelerini oku, ara, değiştir, uçağa yaz (değişenler sarı, yazmadan önce onay, sadece DISARM'da)
-- Uçak parametre yedeği: ☰ Diğer → uçaktaki bütün parametreleri `.param` dosyasına kaydet / dosyadan yükle (farkları gösterip onay ister, sadece DISARM'da; Mission Planner ve QGC dosyalarını da açar)
-- Kayıtlar `kayitlar/` klasöründe: olay kaydı (`yki_*.log`), ham MAVLink (`mavlink_*.tlog`, Mission Planner / QGC ile oynatılır), telemetri CSV (ARM'da kendiliğinden), hakem kaydı, uçuş özeti, müsabaka videosu
+### Uçuş ve görev
 
-**Yarışma**
-- Evre şeridi (Hazırlık ▸ Kalkış ▸ Görev ▸ Kamikaze ▸ Dönüş) ve "şimdi ne yapmalı" ipucu
-- Canlı kilit kadranı, taktik radar, hedef adayları, **KAÇIN** (rakibin kamera konisinden çıkış)
-- Canlı puan / ceza tahmini, uçuş özeti; 15 dakikadan geriye sayan müsabaka süresi (üst çubukta "Kalan")
-- Hakem Gözü: her kilitlenme ve kamikaze paketi gönderilmeden önce kurallara göre denetlenir; kararlar ve sunucu istekleri DISARM'da ve kapanışta `kayitlar/hakem_*.jsonl` dosyasına yazılır
-- Sunucuya bağlanınca uç nokta testi kendiliğinden yapılır; sonucu Uçuş Öncesi Kontrol listesinde
-- Müsabaka videosu: ARM'dan DISARM'a tek parça kamera kaydı; sağ üstte milisaniyeli sunucu saati, kilitlenme sırasında #FF0000 dörtgen, şartnamedeki adlandırma; müsabaka bitince 10 dk FTP geri sayımı ve isteğe bağlı otomatik yükleme
-- Kanıt klibi: her kilitlenmenin kısa klibi, iç inceleme için
-- Sistem sağlığı: bağlantılar üst çubukta; Jetson ısısı, tespit hızı, video ve arayüz gecikmesi sorun olunca alt şeritte
+- Uçak, rota, HSS bölgeleri, yarışma sınırı, rakipler ve QR hedefi aynı haritada görünür. Harita ile kamera görüntüsünün yeri değiştirilebilir.
+- HUD'da hız ve irtifa şeritleri, pusula, otopilotun hedefleri, stall ve aşırı yatış uyarıları var.
+- Pencerenin solundaki irtifa çubuğu hakemin verdiği en düşük ve en yüksek irtifayı (`parametreler.ini` → `[ucus]`) ve 100 m kamikaze çizgisini gösterir. Uçak bu aralığın dışına çıkınca uyarı verir ve sınır ihlali cezasını tahmine ekler.
+- Rota haritaya tıklanarak çizilir. Kalkış ve sabit kanat iniş dizisi eklenebilir, `.waypoints` dosyası açılıp kaydedilebilir, rota uçağa yüklenip uçaktan çekilebilir. Yarışma sınırı (geofence) için de aynısı geçerli.
+- HSS kalkanı, otonom modlarda uçak HSS bölgesine yaklaşınca kaçış rotası hesaplayıp uçağı bölgeden uzak tutar.
+- Kamikaze dalışı hizalanma, 45° dalış ve çıkış adımlarıyla yapılır. Şartnamedeki güvenlik kuralları dalıştan önce denetlenir.
+- Uçuş öncesi kontrol listesi var. Uçağın PreArm mesajları Türkçe açıklama ve çözüm önerisiyle gösterilir.
+- ArduPilot'un sık gönderdiği mesajlar olay kaydında Türkçeye çevrilir.
+- Sol altta EKF (konum tahmini) ve titreşim durumu, QGroundControl ve Mission Planner'daki eşiklere göre gösterilir.
+- Uçağın SD kartındaki `.bin` logları listelenip `kayitlar/ucak_loglari/` klasörüne indirilebilir. Telsiz paket kaybederse eksik parçalar yeniden istenir. Bu işlem yalnızca DISARM'da yapılır.
+- Parametreler penceresinde uçağın bütün parametreleri okunur, aranır, değiştirilir ve uçağa yazılır. Değişen değerler sarı görünür, yazmadan önce onay istenir.
+- ☰ Diğer menüsünden uçağın parametreleri `.param` dosyasına kaydedilip geri yüklenebilir. Yüklemeden önce farklar gösterilir. Mission Planner ve QGC'nin parametre dosyaları da açılır.
+- `kayitlar/` klasörüne olay kaydı (`yki_*.log`), ham MAVLink kaydı (`mavlink_*.tlog`, Mission Planner veya QGC ile oynatılabilir), telemetri CSV'si, hakem kaydı, uçuş özeti ve müsabaka videosu yazılır.
 
-**Bağlantı**
-- TCP / UDP / seri port bağlantısı; bağlantı kalitesi (paket kaybı, Hz) göstergesi
-- Bağlantı önlemleri: uçak cevap vermezse vazgeçmeden yeniden dener (sebebi kayda yazılır); sunucu oturumu düşerse yeniden giriş yapar, kilit / kamikaze paketini bir kez daha gönderir; Uçuş Öncesi Kontrol'de YKİ ve kumanda emniyeti (FS_GCS_ENABL, THR_FAILSAFE) ve Windows güvenlik duvarı; arayüz donarsa uyarı
-- **MP / QGC köprüsü:** tek telsizle Mission Planner ve QGroundControl'ün de aynı uçağa çift yönlü bağlanması; onların yüklediği rota ve sınırın otomatik eşitlenmesi
-- Çevrimdışı harita (önbellek ve `.mbtiles`), gece / gün ışığı teması, sesli uyarılar
+### Yarışma
 
----
+- Üstteki evre şeridi (Hazırlık, Kalkış, Görev, Kamikaze, Dönüş) o an ne yapılması gerektiğini söyler.
+- Canlı kilit kadranı, taktik radar ve hedef adayları var. KAÇIN düğmesi uçağı rakibin kamera görüş alanından çıkarır.
+- Puan ve ceza tahmini canlı hesaplanır. Üst çubuktaki "Kalan" sayacı 15 dakikadan geri sayar.
+- Hakem Gözü her kilitlenme ve kamikaze paketini sunucuya göndermeden önce kurallara göre denetler. Kararlar ve sunucu istekleri DISARM'da ve program kapanırken `kayitlar/hakem_*.jsonl` dosyasına yazılır.
+- Sunucuya bağlanınca uç noktalar kendiliğinden test edilir, sonuç Uçuş Öncesi Kontrol listesinde görünür.
+- Müsabaka videosu ARM'dan DISARM'a kadar tek parça kaydedilir. Sağ üstte milisaniyeli sunucu saati, kilitlenme sırasında #FF0000 dörtgen bulunur ve dosya şartnamedeki gibi adlandırılır. Müsabaka bitince 10 dakikalık FTP geri sayımı başlar, istenirse video kendiliğinden yüklenir.
+- Her kilitlenmenin kısa bir klibi iç inceleme için ayrıca kaydedilir.
+- Bağlantıların durumu üst çubukta görünür. Jetson ısısı, tespit hızı, video ve arayüz gecikmesinde sorun olursa alt şeritte uyarı çıkar.
 
-## Aralık 2026 düzeltmeleri (saha notları)
+### Bağlantı
 
-Hepsi ArduPlane SITL (Erzurum) ile denendi.
+- TCP, UDP ve seri port ile bağlanılabilir. Paket kaybı ve mesaj sıklığı (Hz) ekranda görünür.
+- Uçak cevap vermezse program yeniden dener ve sebebi kayda yazar. Sunucu oturumu düşerse yeniden giriş yapar ve kilit ya da kamikaze paketini bir kez daha gönderir. Arayüz donarsa uyarı verir.
+- Uçuş Öncesi Kontrol'de YKİ ve kumanda kaybı emniyet ayarları (`FS_GCS_ENABL`, `THR_FAILSAFE`) ile Windows güvenlik duvarı da denetlenir.
+- MP / QGC köprüsü sayesinde tek telsizle Mission Planner ve QGroundControl de aynı uçağa iki yönlü bağlanır. Onların yüklediği rota ve sınır ARES Komuta'ya kendiliğinden gelir.
+- Çevrimdışı harita (önbellek ve `.mbtiles`), gece ve gündüz teması, sesli uyarılar var.
 
-| Not | Ne yapıldı |
-|---|---|
-| Tüm modlar olsun | Uçuş sekmesindeki açılır liste uçağın desteklediği **bütün** modları uçaktan alır (MANUAL, FBWA, FBWB, CRUISE, AUTO, GUIDED, LOITER, RTL, TAKEOFF, AUTOLAND, CIRCLE, ACRO…), her birinin yanında ne yaptığı yazar. Şu anki mod listenin üstünde görünür. |
-| Hız hangi parametreyi değiştiriyor / hız gitmiyor | ArduPlane `DO_CHANGE_SPEED`'i yalnız GUIDED'da ve uçarken AUTO'da kabul ediyor; LOITER, RTL, CRUISE, FBWB, MANUAL'da ve yerde **reddediyordu** (eski hata). "Hızı ayarla" artık **`AIRSPEED_CRUISE`** parametresini yazar (bütün otomatik modların hedef hava hızı, kalıcı) ve uçak AUTO / GUIDED'daysa ayrıca anlık hız komutu gönderir. Kutu uçaktaki değerle dolar, sınırı `AIRSPEED_MIN`–`AIRSPEED_MAX`; altında seyir hızı, hava hızı ve yer hızı ayrı ayrı yazar. |
-| Hız ekranlarda farklı | Telemetri kutusundaki "Hedef hız" ArduPlane'in cm/s gönderdiği hız hatasını m/s sanıyordu (yerde **1536 m/s** görünüyordu). Düzeltildi. |
-| Kalkış irtifası 100 görünüyor | Soldaki irtifa çubuğundaki mor kesikli **100** çizgisi kamikaze dalışının en düşük irtifasıdır; artık **K100** yazar. Rota planındaki varsayılan irtifa 80 m, kalkış öğesi en çok 50 m (`config.py`). |
-| İrtifalar rastgele / gerçekçi değil | Rota irtifası `30–150 m` (uçuş sınırı) dışında girilemez. Yeni **uçuş zarfı denetimi** (`src/core/ucus_zarfi.py`): dönüş yarıçapı `R = V²/(g·tanφ)`, köşe payı, en çok 8° tırmanma / alçalma dikliği. Uyarılar Rota sekmesinde ve "Uçağa Yükle" onayında görünür. MP'den gelen mutlak (deniz seviyesi) irtifalı öğeler için uyarı var. |
-| 90° dönüş çok fazla | SITL uçağı `ROLL_LIMIT_DEG = 65` ile dönüşlerde 62°'ye kadar yatıyordu. Bağlanınca bu uyarılır; ☰ Diğer → **Gerçekçi uçuş limitlerini uygula…** 45° yatış, ±20/15° yunuslama, 4 m/s tırmanma / alçalma yazar. Örnek rotanın 90° köşeleri iki yumuşak 45° dönüşe bölündü. |
-| Radar izleri | Sağdaki radarda rakiplerin arkasındaki iz çizgileri kaldırıldı (`RADAR_IZ_GOSTER`). |
-| Sağ tık waypoint / iniş | Haritanın her yerinde sağ tık: **Buraya rota noktası ekle**, **İniş noktasını buraya koy**, **İniş noktası buraya, yaklaşma yönünü seç…** (ve eskisi gibi Buraya git). |
-| Kalkış sıkıntılı | Uçuş sekmesinde **✈ KALKIŞ** (+ irtifa kutusu): GPS / ev / arm engeli / batarya / kalkış yolu denetlenir, onaydan sonra `TKOFF_ALT` yazılır → TAKEOFF modu → ARM. Kalkmazsa sebep yazılır (ARM reddi ve sebebi, mod, 15 sn'de havalanmadı). |
-| Acil kurtarma | Eskiden uçağın tam altındaki noktaya 100 m'de gidiyordu: sert geri dönüş, 100 m üstündeyse alçalma, yerdeyken de gönderiliyordu. Şimdi burnun 250 m önüne, alçaktaysa 100 m'ye tırmanarak (yüksekteyse irtifasını koruyarak) GUIDED; reddedilirse LOITER + irtifa komutu; havada değilse gönderilmez. |
-| Autoland | **🛬 AUTOLAND**: ArduPlane 4.6+ AUTOLAND modu, kalkışta kaydettiği yönde kalkış noktasına iner (görev gerekmez). Eski sürümde iniş dizisine geçer. |
-| MP rotası arayüze gelmiyor | Köprü değişikliği yakalıyordu; artık MP'nin yüklediği rota gelince haritada gösterilir, harita ona sığdırılır, irtifa aralığı yazılır ve taslak boşsa Rota sekmesine de kopyalanır (değiştirip geri yüklenebilir). ARES'in yüklediği rota MP'de **Read** ile görünür. |
-| Uçuş süresi | Üst çubuktaki **Uçuş** sayacı uçak gerçekten kalktığında (ARM + 5 m + 8 m/s, 2 sn) başlar, inişte durur; 15 dakikada durmaz, saat:dakika:saniye sayar. Son uçuşun süresi kalır. |
-| Bağlantı ayarları | UDP 127.0.0.1'de dinliyordu (dışarıdan veri gelmiyordu) → 0.0.0.0; her türün portu ayrı hatırlanır; MP/QGC köprü portu (14550/14551) çakışma uyarısı; **UDP gönder** (udpout) seçeneği; IP ve baud denetimi; seri port yenile; **Bağlantıyı Dene** düğmesi. |
+## Aralık 2026 değişiklikleri
 
-Değişiklik öncesi kodun yedeği: `yedek/2026-12-25_duzenleme_oncesi/`.
+Hepsini Erzurum konumunda ArduPlane SITL ile denedim.
+
+- Uçuş sekmesindeki mod listesi artık uçağın desteklediği bütün modları uçaktan alıyor (MANUAL, FBWA, FBWB, CRUISE, AUTO, GUIDED, LOITER, RTL, TAKEOFF, AUTOLAND, CIRCLE, ACRO vb.) ve her modun yanında ne yaptığı yazıyor. O anki mod listenin üstünde görünüyor.
+- ArduPlane `DO_CHANGE_SPEED` komutunu yalnızca GUIDED'da ve uçarken AUTO'da kabul ediyor, diğer modlarda ve yerde reddediyordu. "Hızı ayarla" artık `AIRSPEED_CRUISE` parametresini yazıyor, uçak AUTO ya da GUIDED'daysa ayrıca anlık hız komutu gönderiyor. Kutu uçaktaki değerle açılıyor ve `AIRSPEED_MIN` ile `AIRSPEED_MAX` arasında bir değer kabul ediyor. Altında seyir hızı, hava hızı ve yer hızı ayrı ayrı yazıyor.
+- Telemetri kutusundaki "Hedef hız", ArduPlane'in cm/s gönderdiği hız hatasını m/s sanıyordu (yerde 1536 m/s görünüyordu). Düzeltildi.
+- İrtifa çubuğundaki 100 çizgisi kalkış irtifası sanılıyordu, oysa kamikaze dalışının en düşük irtifası. Artık yanında K100 yazıyor. Rotada varsayılan irtifa 80 m, kalkış öğesi en fazla 50 m (`config.py`).
+- Rota irtifası 30–150 m dışında girilemiyor. Yeni uçuş zarfı denetimi (`src/core/ucus_zarfi.py`) dönüş yarıçapını `R = V²/(g·tanφ)` ile hesaplıyor, köşeleri ve en fazla 8° tırmanma/alçalma eğimini kontrol ediyor. Uyarılar Rota sekmesinde ve "Uçağa Yükle" onayında çıkıyor. MP'den deniz seviyesine göre irtifalı öğeler gelirse de uyarı veriyor.
+- SITL uçağı `ROLL_LIMIT_DEG = 65` yüzünden dönüşlerde 62°'ye kadar yatıyordu. Bağlanınca bu uyarılıyor. ☰ Diğer → Gerçekçi uçuş limitlerini uygula seçeneği 45° yatış, ±20/15° yunuslama ve 4 m/s tırmanma/alçalma sınırı yazıyor. Örnek rotadaki 90° köşeler ikişer 45° dönüşe bölündü.
+- Radardaki rakip iz çizgileri kaldırıldı (`RADAR_IZ_GOSTER`).
+- Haritada sağ tıkla rota noktası ve iniş noktası eklenebiliyor, iniş için yaklaşma yönü seçilebiliyor.
+- Uçuş sekmesine KALKIŞ düğmesi ve irtifa kutusu eklendi. GPS, ev konumu, ARM engelleri, batarya ve kalkış yolu kontrol ediliyor, onaydan sonra `TKOFF_ALT` yazılıp TAKEOFF moduna geçiliyor ve uçak ARM ediliyor. Uçak kalkmazsa sebebi yazılıyor.
+- Acil kurtarma eskiden uçağı tam altındaki noktaya 100 m'de gönderiyordu. Bu sert bir geri dönüşe yol açıyordu, uçak yüksekteyse alçaltıyordu, uçak yerdeyken bile gönderiliyordu. Şimdi uçak burnunun 250 m önündeki noktaya GUIDED ile gidiyor. Alçaktaysa 100 m'ye tırmanıyor, yüksekteyse irtifasını koruyor. Komut reddedilirse LOITER ve irtifa komutu gönderiliyor. Uçak havada değilse hiçbir şey gönderilmiyor.
+- AUTOLAND düğmesi ArduPlane 4.6 ve sonrasında AUTOLAND moduna geçiyor. Uçak kalkışta kaydettiği yönden kalkış noktasına iniyor. Eski sürümlerde iniş dizisi kullanılıyor.
+- Mission Planner'ın yüklediği rota artık haritada gösteriliyor, harita rotaya göre yakınlaşıyor ve irtifa aralığı yazılıyor. Taslak boşsa rota Rota sekmesine kopyalanıyor, orada değiştirilip geri yüklenebiliyor. ARES Komuta'nın yüklediği rota MP'de Read ile görünüyor.
+- Üst çubuktaki Uçuş sayacı uçak gerçekten havalanınca başlıyor (ARM, 5 m irtifa ve 8 m/s hız, 2 saniye boyunca) ve inişte duruyor. 15 dakikada durmuyor, saat:dakika:saniye olarak sayıyor. Son uçuşun süresi ekranda kalıyor.
+- UDP bağlantısı 127.0.0.1'i dinlediği için dışarıdan veri gelmiyordu, artık 0.0.0.0 kullanılıyor. Her bağlantı türünün portu ayrı hatırlanıyor, köprü portlarıyla (14550/14551) çakışma olursa uyarı çıkıyor. UDP gönder (udpout) seçeneği, IP ve baud denetimi, seri port listesini yenileme ve Bağlantıyı Dene düğmesi eklendi.
 
 ## Gereksinimler
 
-| Bileşen | Sürüm / not |
+| Bileşen | Not |
 |---|---|
 | İşletim sistemi | Windows 10 / 11 |
-| Python | 3.11 (kurarken "Add python.exe to PATH" işaretlenmeli) |
-| Python paketleri | `requirements.txt`: PySide6, pymavlink, requests, flask, pyserial; kamera için `opencv-python` |
-| Mission Planner | Simülasyon için gerekli: ArduPlane SITL dosyalarını indirir (`Belgeler\Mission Planner\sitl\ArduPlane.exe`) |
+| Python | 3.11 (kurulumda "Add python.exe to PATH" işaretlenmeli) |
+| Python paketleri | `requirements.txt` içinde: PySide6, pymavlink, requests, flask, pyserial. Kamera için `opencv-python` |
+| Mission Planner | Simülasyon için gerekli, ArduPlane SITL dosyalarını o indiriyor (`Belgeler\Mission Planner\sitl\ArduPlane.exe`) |
 | QGroundControl | İsteğe bağlı |
-
----
 
 ## Kurulum
 
-1. Mission Planner'ı kurun ve **SİMULASYON** sekmesinden **Plane**'i bir kez çalıştırın. Bu adım simülasyon dosyalarını indirir.
-2. `baslat_komuta.bat` dosyasına çift tıklayın. Yarışma günü ayarları için `parametreler.ini`'yi Not Defteri ile açın (bkz. [Yapılandırma](#yapılandırma)). İlk çalıştırmada sanal ortamı (`venv`) oluşturur ve paketleri kurar; birkaç dakika sürebilir.
+1. Mission Planner'ı kurun ve SİMULASYON sekmesinden Plane'i bir kez çalıştırın. Simülasyon dosyaları bu adımda iniyor.
+2. `baslat_komuta.bat` dosyasına çift tıklayın. İlk açılışta sanal ortamı (`venv`) oluşturup paketleri kurduğu için birkaç dakika sürebilir. Yarışma günü ayarları `parametreler.ini` dosyasında (bkz. [Yapılandırma](#yapılandırma)).
 
-Elle kurulum:
+Elle kurmak için:
 
 ```powershell
 cd C:\mini-yki
@@ -109,60 +84,55 @@ python -m venv venv
 pip install -r requirements.txt opencv-python
 ```
 
-> `Activate.ps1` hata verirse bir kez çalıştırın: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
-
----
+`Activate.ps1` hata verirse bir kez şunu çalıştırın: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
 ## Çalıştırma
 
-| Başlatıcı | Kullanım | Ne yapar |
-|---|---|---|
-| `baslat_komuta.bat` | Simülasyon | Her açılışta sıfırdan başlar: açık kalmış eski simülasyonu kapatır, uçağı Erzurum Havalimanı'nda yerde ve DISARM başlatır, uçaktaki eski rota ve sınırı siler, önceki oturumun çizilmiş sınırını getirmez. Deneme yarışma sunucusunu ve Jetson taklidini açar, ARES Komuta'yı simülasyona ve deneme sunucusuna bağlar (HSS ve QR kendiliğinden gelir). Mission Planner ve QGroundControl kuruluysa onları da açar ve MP / QGC köprüsünü açar (istenmiyorsa dosyadaki `DIGER_YKI=0`) |
-| `baslat_komuta_ucak.bat` | Gerçek uçak / yarışma | ARES Komuta'yı (QGroundControl ve Mission Planner kuruluysa onları da) açar. Bağlantı: **Ayarlar...** → telsizin COM portu → **MAVLink Bağlan**. MP / QGC köprüsü açık gelir. Önceki oturumun çizilmiş sınırı gelmez; uçaktaki rotaya dokunulmaz |
+`baslat_komuta.bat` simülasyon içindir ve her açılışta sıfırdan başlar. Açık kalmış eski simülasyonu kapatır, uçağı Erzurum Havalimanı'nda yerde ve DISARM durumda başlatır, uçaktaki eski rotayı ve sınırı siler. Deneme yarışma sunucusunu ve Jetson taklidini açar, ARES Komuta'yı ikisine bağlar. HSS ve QR bilgisi sunucudan kendiliğinden gelir. Mission Planner ve QGroundControl kuruluysa onları da açar ve köprüyü başlatır. Bunu istemiyorsanız dosyada `DIGER_YKI=0` yapın.
 
-**Simülasyonun başlangıç konumu:** `baslat_komuta.bat` içindeki `KONUM` satırı (enlem, boylam, deniz seviyesinden yükseklik m, burun yönü °). Siirt Havalimanı için hazır satır dosyada yorum olarak bulunur.
+`baslat_komuta_ucak.bat` gerçek uçak ve yarışma içindir. ARES Komuta'yı, kuruluysa QGroundControl ve Mission Planner'ı açar. Bağlanmak için Ayarlar'dan telsizin COM portunu seçip MAVLink Bağlan'a basın. Uçaktaki rotaya dokunmaz.
 
-Simülasyon görev çubuğundaki **"SITL ArduPlane"** penceresinde çalışır ve ARES Komuta kapanınca kapanmaz; `baslat_komuta.bat` bir sonraki açılışta onu kendisi kapatıp yeniden başlatır.
+İki başlatıcı da önceki oturumda çizilen sınırı geri getirmez.
 
-**Kalkış:** ARM tek başına uçağı kaldırmaz (MANUAL'da gazı kumanda verir). ARM'dan sonra **AUTO** (rotanın başında KALKIŞ olmalı) ya da **TAKEOFF**. Kalkışta uçak pist yönünde, KALKIŞ öğesinin irtifasına kadar düz tırmanır; bu yol bir HSS'den geçiyorsa ARM'da Kayıt'a ve Uçuş Öncesi Kontrol'e uyarı düşer ve önerilen kalkış irtifası yazar.
+Simülasyonun başlangıç konumu `baslat_komuta.bat` içindeki `KONUM` satırında (enlem, boylam, deniz seviyesinden yükseklik, burun yönü). Siirt Havalimanı için hazır satır dosyada yorum olarak duruyor.
 
-**Uçaktaki rotayı silmek:** Rota sekmesi → **Uçaktakini Sil** (onay sorulur). Taslağı silmek için **Temizle**.
+Simülasyon görev çubuğundaki "SITL ArduPlane" penceresinde çalışır ve ARES Komuta kapanınca kapanmaz. `baslat_komuta.bat` sonraki açılışta onu kapatıp yeniden başlatır.
+
+ARM tek başına uçağı kaldırmaz, MANUAL'da gazı kumanda verir. ARM'dan sonra AUTO'ya (rotanın başında KALKIŞ öğesi olmalı) ya da TAKEOFF'a geçin. Uçak kalkışta pist yönünde, KALKIŞ öğesinin irtifasına kadar düz tırmanır. Bu yol bir HSS bölgesinden geçiyorsa ARM'da Kayıt sekmesine ve Uçuş Öncesi Kontrol'e uyarı düşer, önerilen kalkış irtifası yazılır.
+
+Uçaktaki rotayı silmek için Rota sekmesinde Uçaktakini Sil'e basın. Taslağı silmek için Temizle yeterli.
 
 Komut satırından:
 
 ```powershell
-venv\Scripts\python.exe src\main.py --v4 --baglan           # ARES Komuta, simülasyona otomatik bağlan
-venv\Scripts\python.exe src\main.py --v4 --baglan --kopru   # + MP / QGC köprüsü
+venv\Scripts\python.exe src\main.py --v4 --baglan           # simülasyona kendiliğinden bağlanır
+venv\Scripts\python.exe src\main.py --v4 --baglan --kopru   # köprüyü de açar
 ```
 
-ARES Komuta herhangi bir sebeple açılamazsa hata `kayitlar/komuta_hata.log` dosyasına yazılır ve yedek arayüz açılır; yer istasyonsuz kalınmaz.
-
----
+ARES Komuta açılamazsa hata `kayitlar/komuta_hata.log` dosyasına yazılır ve yedek arayüz açılır.
 
 ## Mission Planner ve QGroundControl ile birlikte kullanım
 
-Üç yer istasyonu aynı uçağa bağlanır; uçağa yüklenen rota, sınır, mod ve parametreleri üçü de görür.
+Üç yer istasyonu aynı uçağa bağlanır ve uçağa yüklenen rota, sınır, mod ve parametreleri üçü de görür.
 
-İki başlatıcı da QGroundControl ve Mission Planner'ı ARES Komuta ile birlikte açar (`araclar/diger_yki.py`). Tek telemetri telsizini yalnızca ARES Komuta açar; **MP / QGC köprüsü** (☰ Diğer → MP / QGC köprüsü, başlatıcılarda açık gelir) uçaktan gelen her MAVLink mesajını diğer iki programa aktarır, onların komutlarını uçağa iletir. İkisi de **kendiliğinden bağlanır**:
+Başlatıcılar QGroundControl ve Mission Planner'ı ARES Komuta ile birlikte açar (`araclar/diger_yki.py`). Telsize yalnızca ARES Komuta bağlanır. Köprü (☰ Diğer → MP / QGC köprüsü) uçaktan gelen her MAVLink mesajını iki programa aktarır, onların komutlarını da uçağa iletir. İki program da kendiliğinden bağlanır:
 
-| Program | Köprü üzerinden bağlantı |
+| Program | Port |
 |---|---|
-| QGroundControl | UDP 14550 (QGC bu portu kendiliğinden dinler) |
-| Mission Planner | UDP 14551 (MP bu portu kendiliğinden dinler) |
+| QGroundControl | UDP 14550 |
+| Mission Planner | UDP 14551 |
 
-Mission Planner açılışta 14550'yi de dinler ve QGC ile çakışır (Windows paketi hangisine vereceğini garanti etmez). Bu yüzden başlatıcı önce QGC'yi açar, sonra MP'yi; MP kapalıyken onun ayar dosyasında (`Belgeler\Mission Planner\config.xml`, yedeği `config.xml.ares_yedek`) yalnızca 14550 dinleyicisini kapatır.
+Mission Planner açılışta 14550'yi de dinlediği için QGC ile çakışır ve Windows paketi hangisine vereceğini seçemez. Bu yüzden başlatıcı önce QGC'yi, sonra MP'yi açar. MP kapalıyken onun ayar dosyasında (`Belgeler\Mission Planner\config.xml`, yedeği `config.xml.ares_yedek`) 14550 dinleyicisini kapatır.
 
-Üst çubuktaki **QGC** ve **MP** düğmeleri o programı öne getirir, kapalıysa açar (köprüyü de açar). Düğmedeki nokta yeşilse program köprü üzerinden uçağa bağlıdır.
+Üst çubuktaki QGC ve MP düğmeleri o programı öne getirir, kapalıysa açar. Düğmedeki nokta yeşilse program köprü üzerinden uçağa bağlıdır.
 
-**Rota eşitleme:** Mission Planner veya QGroundControl uçağa rota ya da sınır yüklediğinde ARES Komuta bunu `MISSION_ACK` ve `MISSION_CURRENT` mesajlarından anlar ve yeni rotayı otomatik çeker. MP ve QGC uçağa bağlanınca uçaktaki rotayı ve sınırı kendileri indirir. Görev protokolünde uçak yer istasyonuna "rotam değişti" diyemez: ARES Komuta yükledikten sonra MP'de **Read**, QGC'de Plan ekranında **Download** gerekir.
+Mission Planner veya QGroundControl uçağa rota ya da sınır yüklediğinde ARES Komuta bunu `MISSION_ACK` ve `MISSION_CURRENT` mesajlarından anlar ve yeni rotayı çeker. Ters yönde bu kendiliğinden olmaz, çünkü görev protokolünde uçak yer istasyonuna rotanın değiştiğini bildiremez. ARES Komuta rota yükledikten sonra MP'de Read, QGC'de Plan ekranında Download yapmak gerekir.
 
-**Simülasyonda** MP ve QGC isterse simülasyonun kendi portlarına da bağlanabilir: Mission Planner TCP `127.0.0.1:5760`, QGroundControl TCP `127.0.0.1:5763` (Comm Links).
+Simülasyonda MP ve QGC simülasyonun kendi portlarına da bağlanabilir: Mission Planner TCP `127.0.0.1:5760`, QGroundControl TCP `127.0.0.1:5763`.
 
----
+## Jetson bağlantısı
 
-## Jetson entegrasyonu
-
-ARES Komuta, Jetson'dan **UDP 14650** portuna saniyede ~10 kez canlı kilit mesajı bekler. Tam biçim `src/core/canli_kilitlenme.py` dosyasının başındadır. En kısa örnek:
+ARES Komuta, Jetson'dan UDP 14650 portuna saniyede yaklaşık 10 canlı kilit mesajı bekler. Mesajın tam biçimi `src/core/canli_kilitlenme.py` dosyasının başında. En kısa örnek:
 
 ```python
 import json, socket, time
@@ -171,31 +141,29 @@ s.sendto(json.dumps({"kilitli": 1, "zaman": time.time(), "hedef": [cx, cy, w, h]
          ("YKI_BILGISAYARININ_IP_ADRESI", 14650))
 ```
 
-Mesaja isteğe bağlı `"saglik"` alanı eklenirse (sıcaklık, tespit FPS, işleme gecikmesi, GPU / CPU) sistem sağlığı şeridinde gösterilir.
+Mesaja `"saglik"` alanı eklenirse (sıcaklık, tespit FPS, işleme gecikmesi, GPU / CPU kullanımı) bu değerler sistem sağlığı şeridinde gösterilir.
 
-Jetson'ın yazdığı kilitlenme JSON dosyaları `kilitlenme_kayitlari/` klasöründen de okunur; aynı kilitlenme bir kez sayılır.
+Jetson'ın `kilitlenme_kayitlari/` klasörüne yazdığı JSON dosyaları da okunur. Aynı kilitlenme iki kez sayılmaz.
 
-> Windows Güvenlik Duvarı ilk açılışta Python için izin sorarsa **Özel ağlar**'a izin verin; aksi halde Jetson mesajları gelmez.
-
----
+Windows Güvenlik Duvarı ilk açılışta Python için izin sorarsa Özel ağlar'a izin verin. Yoksa Jetson mesajları gelmez.
 
 ## Yapılandırma
 
-**Yarışma günü ayarları: `parametreler.ini`** (proje klasöründe, Not Defteri ile açılır; kod bilmek gerekmez)
+Yarışma günü değişebilecek ayarlar proje klasöründeki `parametreler.ini` dosyasında. Not Defteri ile açılıyor, kod bilmek gerekmiyor.
 
 | Bölüm | İçerik |
 |---|---|
-| `[takim]` | Takım numarası, takım adı (müsabaka videosunun adında) |
-| `[sunucu]` | Yarışma sunucusunun adresi, kullanıcı adı, şifre, telemetri hızı (1–2 Hz) |
+| `[takim]` | Takım numarası ve adı (müsabaka videosunun adında kullanılır) |
+| `[sunucu]` | Yarışma sunucusunun adresi, kullanıcı adı, şifre, telemetri sıklığı (1–2 Hz) |
 | `[ftp]` | Müsabaka videosunun yükleneceği FTP: açık mı, sunucu, port, kullanıcı, şifre, klasör |
-| `[ucus]` | Hakemin bildirdiği en düşük / en yüksek irtifa, müsabaka süresi |
-| `[batarya]` | Kalkış için en az batarya, sarı / kırmızı eşikler |
-| `[jetson]` | Jetson'ın anlık kilit mesajlarının portu |
+| `[ucus]` | Hakemin bildirdiği en düşük ve en yüksek irtifa, müsabaka süresi |
+| `[batarya]` | Kalkış için en düşük batarya, sarı ve kırmızı eşikler |
+| `[jetson]` | Canlı kilit mesajlarının portu |
 | `[video]` | Müsabaka videosu kaydı, canlı görüntü aktarımı |
 
-Dosyayı değiştirip kaydettikten sonra programı yeniden açın. Hatalı bir değer programı çökertmez: o ayar varsayılanında kalır ve açılışta Kayıt sekmesinde uyarı çıkar. Dosya silinirse varsayılanlarla yeniden oluşturulur.
+Dosyayı kaydettikten sonra programı yeniden açın. Hatalı bir değer programı çökertmez, o ayar varsayılan değerinde kalır ve Kayıt sekmesinde uyarı çıkar. Dosya silinirse varsayılanlarla yeniden oluşturulur.
 
-**Teknik ayarlar: `src/config.py`** (yarışma günü değiştirmek gerekmez)
+Teknik ayarlar `src/config.py` dosyasında, bunları yarışma günü değiştirmek gerekmiyor:
 
 | Bölüm | İçerik |
 |---|---|
@@ -205,35 +173,31 @@ Dosyayı değiştirip kaydettikten sonra programı yeniden açın. Hatalı bir d
 | 5. Kamikaze | Dalış irtifaları ve güvenlik sınırları |
 | 7. Kısayol tuşları | `KISAYOLLAR` |
 | 9. HSS | Kaçış rotası ve HSS kalkanı ayarları |
-| 12. ARES Komuta | Jetson portu, köprü hedefleri, KAÇIN mesafesi, `KURAL_*` puan / ceza değerleri |
-| 13. Hakem Gözü | Kilit / kamikaze kuralları, kanıt klibi, sağlık eşikleri |
+| 12. ARES Komuta | Jetson portu, köprü hedefleri, KAÇIN mesafesi, `KURAL_*` puan ve ceza değerleri |
+| 13. Hakem Gözü | Kilit ve kamikaze kuralları, kanıt klibi, sağlık eşikleri |
 
-`parametreler.ini`'deki ayarların varsayılanları da `config.py`'dedir; dosyadaki değerler bunların üstüne yazılır (`src/parametreler.py`).
-
----
+`parametreler.ini` ayarlarının varsayılanları da `config.py` içinde. Dosyadaki değerler bunların yerine geçer (`src/parametreler.py`).
 
 ## Kısayollar
 
 | Tuş | İşlev |
 |---|---|
-| **F1** | Kısayol yardımı |
-| **F2** / **Ctrl+M** | Harita ⇄ kamera |
-| **F3** | Küçük pencereyi gizle / göster |
-| **F4** | HUD ve telemetri kutusunu gizle / göster |
-| **F5** | KAÇIN |
-| **F6** | Taktik paneli gizle / göster |
-| **F11** | Tam ekran |
-| **F12** | Ekran görüntüsü (`kayitlar/ekran_*.png`) |
-| **Ctrl+1 … Ctrl+7** | Uçuş · Görev · Rota · HSS · Sınır · Kayıt · Hakem sekmeleri |
-| **Ctrl+K** | ACİL KURTARMA (pull up) |
-| **Ctrl+R** / **Ctrl+L** | RTL / LOITER |
-| **Ctrl+F** | Uçağı takip et |
-| **Ctrl+T** | Tema (gece / gün ışığı) |
-| **Ctrl+Z** | Rota taslağında geri al |
+| F1 | Kısayol yardımı |
+| F2 / Ctrl+M | Harita ile kamerayı değiştir |
+| F3 | Küçük pencereyi gizle / göster |
+| F4 | HUD ve telemetri kutusunu gizle / göster |
+| F5 | KAÇIN |
+| F6 | Taktik paneli gizle / göster |
+| F11 | Tam ekran |
+| F12 | Ekran görüntüsü (`kayitlar/ekran_*.png`) |
+| Ctrl+1 … Ctrl+7 | Uçuş, Görev, Rota, HSS, Sınır, Kayıt ve Hakem sekmeleri |
+| Ctrl+K | Acil kurtarma (pull up) |
+| Ctrl+R / Ctrl+L | RTL / LOITER |
+| Ctrl+F | Uçağı takip et |
+| Ctrl+T | Gece / gündüz teması |
+| Ctrl+Z | Rota taslağında geri al |
 
-ARM gibi tehlikeli komutların bilerek kısayolu yoktur.
-
----
+ARM gibi tehlikeli komutlara bilerek kısayol konmadı.
 
 ## Proje yapısı
 
@@ -241,21 +205,21 @@ ARM gibi tehlikeli komutların bilerek kısayolu yoktur.
 mini-yki/
 ├── baslat_komuta.bat          Simülasyonla çalıştırma
 ├── baslat_komuta_ucak.bat     Gerçek uçak / yarışma
-├── parametreler.ini           Yarışma günü ayarları (Not Defteri ile)
+├── parametreler.ini           Yarışma günü ayarları
 ├── requirements.txt
 │
-├── src/                       Bütün kod
+├── src/
 │   ├── main.py                Giriş noktası
 │   ├── config.py              Teknik ayarlar ve varsayılanlar
 │   ├── parametreler.py        parametreler.ini'yi okur
 │   │
-│   ├── core/                  İş mantığı (arayüzden bağımsız)
+│   ├── core/                  Arayüzden bağımsız kod
 │   │   ├── mavlink_worker.py      Uçakla haberleşme thread'i, rota / sınır protokolü
 │   │   ├── mavlink_kopru.py       MP / QGC köprüsü, rota eşitleme, parametre okuma / yazma, log indirme
 │   │   ├── parametre_dosyasi.py   Uçak parametre yedeği (.param)
 │   │   ├── sunucu_worker.py       Yarışma sunucusu thread'i
-│   │   ├── komuta_sunucu.py       Sunucu paket denetçisi
-│   │   ├── canli_kilitlenme.py    Jetson canlı kilit alıcısı
+│   │   ├── komuta_sunucu.py       Sunucu paketlerinin denetimi
+│   │   ├── canli_kilitlenme.py    Jetson'dan canlı kilit alma
 │   │   ├── hakem_gozu.py          Gönderim öncesi kural denetimi
 │   │   ├── skor_tahmini.py        Puan / ceza tahmini
 │   │   ├── komuta_taktik.py       KAÇIN noktası, hedef adayları
@@ -264,40 +228,38 @@ mini-yki/
 │   │   ├── ucak_sagligi.py        EKF ve titreşim değerlendirmesi
 │   │   ├── diger_yki.py           QGroundControl / Mission Planner'ı açma, port çakışması
 │   │   ├── ardupilot_mesajlari.py ArduPilot mesajlarının Türkçesi
-│   │   ├── kamikaze.py            Kamikaze dalış sırası
+│   │   ├── kamikaze.py            Kamikaze dalışı
 │   │   ├── hss_kalkani.py         Otomatik HSS kaçışı
 │   │   ├── rota_planlayici.py     Kaçış rotası ve sınır geometrisi
 │   │   ├── gorev_dosyasi.py       Görev dosyası, iniş dizisi
 │   │   ├── telemetri.py           Uçağın anlık durumu
 │   │   └── kaydedici.py, kilitlenme_izleyici.py, tekrar_oynatici.py, rakip_analizi.py
 │   │
-│   ├── ui/                    Arayüz
-│   │   ├── komuta_v4.py           ARES Komuta ana penceresi
-│   │   ├── komuta_parcalari.py    Evre şeridi, kilit kadranı, radar, puan panosu, irtifa çubuğu, uçak sağlığı
-│   │   ├── log_penceresi.py, parametre_penceresi.py   Uçak logları, parametre düzenleme
-│   │   ├── komuta_hakem.py        Hakem sekmesi
-│   │   ├── komuta_kanit.py        Kanıt klipleri penceresi
-│   │   ├── ana_pencere_v3.py      Temel arayüz (ARES Komuta bunu genişletir; yedek arayüz)
-│   │   ├── ana_pencere.py         Çekirdek pencere (bağlantı, komutlar, güvenlik)
-│   │   ├── harita_v3.py, harita.py, gorunum_v3.py
-│   │   ├── rota_duzenleyici.py, telemetri_paneli.py, komut_paneli.py, kamera_paneli.py, ...
-│   │   └── ses.py, sesler/
+│   └── ui/                    Arayüz
+│       ├── komuta_v4.py           ARES Komuta ana penceresi
+│       ├── komuta_parcalari.py    Evre şeridi, kilit kadranı, radar, puan panosu, irtifa çubuğu, uçak sağlığı
+│       ├── log_penceresi.py, parametre_penceresi.py   Uçak logları, parametre düzenleme
+│       ├── komuta_hakem.py        Hakem sekmesi
+│       ├── komuta_kanit.py        Kanıt klipleri penceresi
+│       ├── ana_pencere_v3.py      Temel arayüz (ARES Komuta bunun üstüne kurulu, yedek arayüz olarak da açılır)
+│       ├── ana_pencere.py         Çekirdek pencere (bağlantı, komutlar, güvenlik)
+│       ├── harita_v3.py, harita.py, gorunum_v3.py
+│       ├── rota_duzenleyici.py, telemetri_paneli.py, komut_paneli.py, kamera_paneli.py, ...
+│       └── ses.py, sesler/
 │
-├── araclar/                   Geliştirme araçları
+├── araclar/
 │   ├── deneme_jetson.py       Jetson taklidi (baslat_komuta.bat açar)
-│   ├── diger_yki.py           QGroundControl ve Mission Planner'ı sırayla açar (başlatıcılar çalıştırır)
-│   ├── deneme_ucak.py         Basit MAVLink deneme uçağı (testler kullanır)
+│   ├── diger_yki.py           QGroundControl ve Mission Planner'ı sırayla açar
+│   ├── deneme_ucak.py         Basit MAVLink deneme uçağı (testlerde kullanılır)
 │   ├── test_hss_kalkani.py, test_kamikaze.py
 │   └── ses_uret.py            Alarm seslerini üretir
 ├── deneme_sunucu/
 │   └── deneme_sunucu.py       Yarışma sunucusu taklidi (Flask, 127.0.0.1:5000)
 │
-├── kayitlar/                  Olay, telemetri, MAVLink (.tlog), hata kayıtları, uçuş özetleri, parametre yedekleri, müsabaka videoları, kanıt klipleri
-├── kilitlenme_kayitlari/      Jetson kilitlenme JSON'ları (izlenen klasör)
-└── harita_onbellek/           Harita karoları önbelleği
+├── kayitlar/                  Program çalışınca oluşur: olay, telemetri, MAVLink, hata kayıtları, videolar
+├── kilitlenme_kayitlari/      Jetson'ın kilitlenme JSON'ları
+└── harita_onbellek/           Harita karoları
 ```
-
----
 
 ## Mimari
 
@@ -314,15 +276,9 @@ mini-yki/
 ┌─────────── Kamera worker (isteğe bağlı) ────────────┐ ◄─ Kamera / video akışı
 ```
 
-| Yön | Yöntem | Neden |
-|---|---|---|
-| Arayüz → worker | `queue.Queue` | Thread-safe komut kuyruğu |
-| Worker → arayüz | Qt `Signal` | Arayüz elemanlarına yalnızca ana thread dokunur |
-| Sürekli veri | `threading.Lock` + kopya | Arayüz tutarlı anlık görüntü alır |
+Arayüz worker'lara komutları `queue.Queue` ile gönderir. Worker'lar arayüze Qt `Signal` ile döner, çünkü arayüz elemanlarına yalnızca ana thread dokunabilir. Sürekli değişen veri `threading.Lock` ile korunur ve arayüz her seferinde bir kopyasını okur.
 
-`core/` ekranı bilmez; arayüz değişse de iş mantığı aynen kullanılabilir. Komutlar uçağın `COMMAND_ACK` cevabıyla doğrulanır: haritada yalnızca uçağın kabul ettiği hedef gösterilir.
-
----
+`core/` klasöründeki kod arayüzü bilmez, arayüz değişse de aynen kullanılabilir. Komutlar uçağın `COMMAND_ACK` cevabıyla doğrulanır. Haritada yalnızca uçağın kabul ettiği hedef gösterilir.
 
 ## Testler
 
@@ -331,32 +287,28 @@ venv\Scripts\python.exe araclar\test_hss_kalkani.py
 venv\Scripts\python.exe araclar\test_kamikaze.py
 ```
 
-Isınan Jetson denemesi: `venv\Scripts\python.exe araclar\deneme_jetson.py --sicak`
-
----
+Jetson'ın ısındığı durumu denemek için: `venv\Scripts\python.exe araclar\deneme_jetson.py --sicak`
 
 ## Sorun giderme
 
-| Belirti | Olası sebep | Çözüm |
+| Belirti | Sebep | Çözüm |
 |---|---|---|
-| "Simülasyon dosyası bulunamadı" | Mission Planner SITL dosyalarını indirmedi | Mission Planner → SİMULASYON → Plane'i bir kez çalıştırın |
+| "Simülasyon dosyası bulunamadı" | Mission Planner SITL dosyalarını indirmemiş | Mission Planner → SİMULASYON → Plane'i bir kez çalıştırın |
 | "5762 portunu bir Python programı tutuyor" | Elle açılmış `deneme_ucak.py` çalışıyor | O pencereyi kapatıp başlatıcı penceresinde bir tuşa basın |
-| Açılışta uçak havada / eski rota duruyor, Kayıt'ta "Uçak ARM'da: önceki simülasyon hâlâ açık" | Eski simülasyon kapanmadı | "SITL ArduPlane" penceresini kapatıp `baslat_komuta.bat`'ı yeniden çalıştırın |
-| "Mini YKİ'nin başka bir penceresi zaten açık" | Başlatıcı iki kez çalıştırıldı | Bütün ARES pencerelerini kapatıp başlatıcıyı bir kez çalıştırın |
+| Açılışta uçak havada ya da eski rota duruyor, Kayıt'ta "Uçak ARM'da: önceki simülasyon hâlâ açık" | Eski simülasyon kapanmamış | "SITL ArduPlane" penceresini kapatıp `baslat_komuta.bat`'ı yeniden çalıştırın |
+| "Mini YKİ'nin başka bir penceresi zaten açık" | Başlatıcı iki kez çalıştırılmış | Bütün ARES pencerelerini kapatıp başlatıcıyı bir kez çalıştırın |
 | HEARTBEAT gelmiyor | Simülasyon kapalı ya da 5762'yi başka program tutuyor | "SITL ArduPlane" penceresini kapatıp `baslat_komuta.bat`'ı yeniden çalıştırın |
-| Uçak ARM olmuyor, `DO_LAND_START set and RTL_AUTOLAND disabled` | Rotada iniş dizisi var, `RTL_AUTOLAND = 0` | ☰ Diğer → RTL_AUTOLAND'ı düzelt (`RTL_AUTOLAND = 3` yazar) |
-| QGroundControl köprüden bağlanmıyor | Köprü kapalı ya da MP, QGC'den önce açılıp 14550'yi tuttu | ☰ Diğer → MP / QGC köprüsü; MP'yi kapatıp üst çubuktaki **QGC** sonra **MP** düğmesine basın |
-| Jetson mesajları gelmiyor | Güvenlik Duvarı Python'u engelliyor | Python için "Özel ağlar" izni verin |
-| `WinError 10013` | Portu başka bir program tutuyor | Diğer programı kapatın ya da TCP adresi kullanın |
-| Harita gri | İnternet yok | Önbellekteki bölgeler gösterilir; yarışma alanı için `.mbtiles` hazırlayın |
+| Uçak ARM olmuyor, `DO_LAND_START set and RTL_AUTOLAND disabled` | Rotada iniş dizisi var ama `RTL_AUTOLAND = 0` | ☰ Diğer → RTL_AUTOLAND'ı düzelt (`RTL_AUTOLAND = 3` yazar) |
+| QGroundControl köprüden bağlanmıyor | Köprü kapalı ya da MP, QGC'den önce açılıp 14550'yi almış | Köprüyü açın. MP'yi kapatıp üst çubukta önce QGC, sonra MP düğmesine basın |
+| Jetson mesajları gelmiyor | Güvenlik duvarı Python'u engelliyor | Python için Özel ağlar izni verin |
+| `WinError 10013` | Portu başka bir program tutuyor | O programı kapatın ya da TCP adresi kullanın |
+| Harita gri | İnternet yok | Önbellekteki bölgeler yine görünür. Yarışma alanı için önceden `.mbtiles` hazırlayın |
 | `ModuleNotFoundError: PySide6` | Sanal ortam kurulmamış | `baslat_komuta.bat`'ı çalıştırın ya da `pip install -r requirements.txt` |
-
----
 
 ## Doğrulanması gerekenler
 
-- **Puan / ceza değerleri** (`src/config.py → KURAL_*`) şartname v1.4 Tablo 4 ile, **sunucu adresleri, alan adları ve HTTP kodları** Haberleşme Dokümanı 2026 ile karşılaştırılmıştır. Yeni bir sürüm yayınlanırsa yalnızca `src/config.py` ve `src/core/sunucu_worker.py` güncellenir. Tahmini puan hakemin puanı değildir.
-- **Canlı görüntü aktarımı** biçimi ayrı bir dokümanla yayınlanacak; aktarım yapılıyorsa `parametreler.ini` → `[video] canli_goruntu_aktarimi = evet`.
-- **Müsabaka videosu** yer istasyonuna gelen kamera görüntüsünden kaydedilir; çözünürlük en az 640x480 olmalıdır. Görüntü bağlantısı zayıfsa Jetson'ın kendi kaydı aynı kurallarla hazırlanıp elle yüklenmelidir.
-- **KAÇIN**, **Hedefe Yönel** ve `RTL_AUTOLAND = 3` gerçek uçakta denenmeden önce SITL'de denenmelidir.
-- **FTP** sunucu bilgileri yarışmada verilince `parametreler.ini` → `[ftp]` doldurulup `acik = evet` yapılmalıdır. FTP geri sayımı DISARM'da başlar; resmî süre uçuş süresinin bitişinden başladığı için birkaç dakika erken davranın.
+- Puan ve ceza değerlerini (`src/config.py` → `KURAL_*`) şartname v1.4 Tablo 4 ile, sunucu adreslerini, alan adlarını ve HTTP kodlarını Haberleşme Dokümanı 2026 ile karşılaştırdım. Yeni sürüm çıkarsa yalnızca `src/config.py` ve `src/core/sunucu_worker.py` güncellenmeli.
+- Canlı görüntü aktarımının biçimi ayrı bir dokümanla yayımlanacak. Aktarım yapılacaksa `parametreler.ini` → `[video]` bölümünde `canli_goruntu_aktarimi = evet` yapılmalı.
+- Müsabaka videosu yer istasyonuna gelen kamera görüntüsünden kaydediliyor ve en az 640x480 olmalı. Görüntü bağlantısı zayıfsa Jetson'ın kendi kaydı aynı kurallarla hazırlanıp elle yüklenmeli.
+- KAÇIN, Hedefe Yönel ve `RTL_AUTOLAND = 3` gerçek uçakta kullanılmadan önce SITL'de denenmeli.
+- FTP bilgileri yarışmada verilince `parametreler.ini` → `[ftp]` doldurulup `acik = evet` yapılmalı. Geri sayım DISARM'da başlıyor ama resmî süre uçuş süresinin bitiminden başladığı için birkaç dakika erken davranmak gerekiyor.
