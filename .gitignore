@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+kayitlar/
+harita_onbellek/
+kilitlenme_kayitlari/
+.mypy_cache/
+.vs/
+graphify-out/
+.claude/
+CLAUDE.md
+.graphifyignore
+yedek/
